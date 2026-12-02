@@ -1,23 +1,23 @@
 # og-preview
 
-**Preview how your site looks on Discord, X/Twitter, Threads, and Google Search — locally, before you deploy.**
+**Preview how your site looks on Discord, X/Twitter, Threads, LinkedIn, and Google Search — locally, with an interactive URL bar.**
 
-Zero runtime dependencies. Works on `http://localhost:3000`, any live URL, or local `.html` build output.
+Zero runtime dependencies. Start the UI and paste any `https://` or `http://localhost:3000` URL right in the browser, or pass a URL/HTML file at startup.
 
 ## Quickstart
 
 ```bash
-npx og-preview http://localhost:3000
-npx og-preview ./dist/index.html --port 4173
+npx og-preview
+npx og-preview http://localhost:3000 --port 4173
 npx og-preview https://axilon.app --json
 ```
 
 ## Features
 
-- Live local preview UI for **Discord** (`theme-color` border + embed), **X/Twitter & Threads**, and **Google SERP**
-- Resolves relative `og:image` paths against `og:url` or target URL
-- Generates copy-ready `<meta>` fix snippets for any missing tags
-- Built-in `/api/meta` JSON endpoint and `--json` CLI mode
+- Interactive web UI with **URL input bar**, quick-test presets, and **Dark / Light theme toggle**
+- Live embed previews for **Discord** (`theme-color` accent), **X/Twitter**, **Threads**, **LinkedIn**, and **Google SERP**
+- Full extracted meta tags inspector + 1-click copyable `<meta>` fix snippets
+- Built-in `/api/meta?url=...` JSON endpoint and `--json` CLI mode
 - Zero dependencies (Node.js >= 20)
 
 ## License

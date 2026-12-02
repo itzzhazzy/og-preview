@@ -25,6 +25,13 @@ test('renderPreviewHtml renders Discord, X, and Google SERP panels safely', () =
   );
   const out = renderPreviewHtml(model);
   assert.match(out, /Discord Embed/);
-  assert.match(out, /Google Search Snippet/);
+  assert.match(out, /Google Search/);
   assert.match(out, /#6366f1/);
+  assert.match(out, /id="urlInput"/);
+});
+
+test('renderPreviewHtml supports null initial model for interactive URL entry', () => {
+  const out = renderPreviewHtml(null);
+  assert.match(out, /id="urlForm"/);
+  assert.match(out, /id="themeBtn"/);
 });
