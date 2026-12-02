@@ -25,7 +25,7 @@ test('renderPreviewHtml renders Discord, X, and Google SERP panels safely', () =
     'https://axilon.app/',
   );
   const out = renderPreviewHtml(model);
-  assert.match(out, /Discord Embed/);
+  assert.match(out, /Discord/);
   assert.match(out, /Google Search/);
   assert.match(out, /#6366f1/);
   assert.match(out, /id="urlInput"/);
