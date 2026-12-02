@@ -114,3 +114,7 @@ export async function handleRequest(req, res, defaultTarget = '') {
 export function createPreviewServer(defaultTarget = '') {
   return http.createServer((req, res) => handleRequest(req, res, defaultTarget));
 }
+
+export default function handler(req, res) {
+  return handleRequest(req, res);
+}
