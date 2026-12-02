@@ -1,4 +1,5 @@
 import http from 'node:http';
+import https from 'node:https';
 import { readFile } from 'node:fs/promises';
 import { buildPreviewModel } from './parser.js';
 import { renderPreviewHtml } from './render.js';
@@ -18,16 +19,52 @@ export function normalizeTarget(raw) {
   return target;
 }
 
+function fetchHtml(targetUrl, redirectsLeft = 5) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(targetUrl);
+    const transport = parsed.protocol === 'https:' ? https : http;
+    const req = transport.request(
+      parsed,
+      {
+        method: 'GET',
+        maxHeaderSize: 65536,
+        timeout: 10_000,
+        headers: {
+          'user-agent': 'Mozilla/5.0 (compatible; og-preview/1.0; +https://github.com/itzzhazzy/og-preview)',
+          accept: 'text/html,application/xhtml+xml',
+        },
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+        if (status >= 300 && status < 400 && res.headers.location && redirectsLeft > 0) {
+          res.resume();
+          const nextUrl = new URL(res.headers.location, targetUrl).href;
+          fetchHtml(nextUrl, redirectsLeft - 1).then(resolve, reject);
+          return;
+        }
+        if (status < 200 || status >= 400) {
+          res.resume();
+          reject(new Error(`HTTP ${status} fetching ${targetUrl}`));
+          return;
+        }
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => resolve({ html: Buffer.concat(chunks).toString('utf8'), finalUrl: targetUrl }));
+      },
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error(`Request timed out fetching ${targetUrl}`));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 export async function loadTargetModel(rawTarget) {
   const target = normalizeTarget(rawTarget);
   if (/^https?:\/\//i.test(target)) {
-    const res = await fetch(target, {
-      signal: AbortSignal.timeout(10_000),
-      redirect: 'follow',
-      headers: { 'user-agent': 'og-preview/1.0 (+https://github.com/itzzhazzy/og-preview)' },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${target}`);
-    return buildPreviewModel(await res.text(), res.url || target);
+    const { html, finalUrl } = await fetchHtml(target);
+    return buildPreviewModel(html, finalUrl);
   }
   const html = await readFile(target, 'utf8');
   return buildPreviewModel(html, `file://${target}`);
@@ -50,7 +87,7 @@ export function createPreviewServer(defaultTarget = '') {
         res.end(JSON.stringify(model, null, 2));
       } catch (err) {
         res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: err.message }));
+        res.end(JSON.stringify({ error: err.cause?.message || err.message }));
       }
       return;
     }
@@ -63,7 +100,7 @@ export function createPreviewServer(defaultTarget = '') {
         try {
           initialModel = await loadTargetModel(initialTarget);
         } catch (err) {
-          initialError = err.message;
+          initialError = err.cause?.message || err.message;
         }
       }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
