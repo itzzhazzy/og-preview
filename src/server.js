@@ -70,45 +70,47 @@ export async function loadTargetModel(rawTarget) {
   return buildPreviewModel(html, `file://${target}`);
 }
 
-export function createPreviewServer(defaultTarget = '') {
-  return http.createServer(async (req, res) => {
-    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+export async function handleRequest(req, res, defaultTarget = '') {
+  const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
 
-    if (reqUrl.pathname === '/api/meta') {
-      const target = normalizeTarget(reqUrl.searchParams.get('url') || defaultTarget || '');
-      if (!target) {
-        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: 'Enter a domain or URL, e.g. youtube.com or http://localhost:3000.' }));
-        return;
-      }
+  if (reqUrl.pathname === '/api/meta') {
+    const target = normalizeTarget(reqUrl.searchParams.get('url') || defaultTarget || '');
+    if (!target) {
+      res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Enter a domain or URL, e.g. youtube.com or http://localhost:3000.' }));
+      return;
+    }
+    try {
+      const model = await loadTargetModel(target);
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(model, null, 2));
+    } catch (err) {
+      res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: err.cause?.message || err.message }));
+    }
+    return;
+  }
+
+  if (reqUrl.pathname === '/' || reqUrl.pathname === '/api/index') {
+    let initialModel = null;
+    let initialError = '';
+    const initialTarget = normalizeTarget(reqUrl.searchParams.get('url') || defaultTarget || '');
+    if (initialTarget) {
       try {
-        const model = await loadTargetModel(target);
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify(model, null, 2));
+        initialModel = await loadTargetModel(initialTarget);
       } catch (err) {
-        res.writeHead(502, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: err.cause?.message || err.message }));
+        initialError = err.cause?.message || err.message;
       }
-      return;
     }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(renderPreviewHtml(initialModel, { initialTarget, initialError }));
+    return;
+  }
 
-    if (reqUrl.pathname === '/') {
-      let initialModel = null;
-      let initialError = '';
-      const initialTarget = normalizeTarget(reqUrl.searchParams.get('url') || defaultTarget || '');
-      if (initialTarget) {
-        try {
-          initialModel = await loadTargetModel(initialTarget);
-        } catch (err) {
-          initialError = err.cause?.message || err.message;
-        }
-      }
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(renderPreviewHtml(initialModel, { initialTarget, initialError }));
-      return;
-    }
+  res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+  res.end('Not found');
+}
 
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('Not found');
-  });
+export function createPreviewServer(defaultTarget = '') {
+  return http.createServer((req, res) => handleRequest(req, res, defaultTarget));
 }
