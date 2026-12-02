@@ -1,6 +1,7 @@
 const META_RE = /<meta\b([^>]*?)\/?>/gi;
 const ATTR_RE = /([a-zA-Z_:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
 const TITLE_RE = /<title\b[^>]*>([\s\S]*?)<\/title>/i;
+const ICON_RE = /<link\b[^>]*rel\s*=\s*(?:"[^"]*\bicon\b[^"]*"|'[^']*\bicon\b[^']*'|icon)[^>]*>/i;
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
@@ -51,6 +52,9 @@ export function buildPreviewModel(html, sourceUrl = 'https://example.com') {
   const url = tags['og:url'] || sourceUrl;
   const rawImage = tags['og:image'] || tags['twitter:image'] || '';
   const image = resolveUrl(rawImage, url);
+  const iconMatch = html.match(ICON_RE);
+  const rawIcon = iconMatch ? parseAttrs(iconMatch[0]).href || '' : '/favicon.ico';
+  const favicon = resolveUrl(rawIcon, url);
   const siteName = tags['og:site_name'] || (() => {
     try { return new URL(url).hostname; } catch { return 'example.com'; }
   })();
@@ -82,6 +86,7 @@ export function buildPreviewModel(html, sourceUrl = 'https://example.com') {
     title,
     description,
     image,
+    favicon,
     themeColor,
     twitterCard,
     tags,

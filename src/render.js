@@ -17,6 +17,7 @@ export function renderPreviewHtml(model, opts = {}) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>og-preview</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2309090b' stroke='%233f3f46'/%3E%3Crect x='7' y='9' width='18' height='14' rx='3' fill='none' stroke='%23fafafa' stroke-width='2'/%3E%3Ccircle cx='12.5' cy='14.5' r='1.75' fill='%23fafafa'/%3E%3Cpath d='M9 21l4.5-4.5 3 3 2.5-2.5 4 4' fill='none' stroke='%23fafafa' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #09090b;
@@ -169,11 +170,38 @@ export function renderPreviewHtml(model, opts = {}) {
     .score-num { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
     .status-pill { font-size: 12px; font-weight: 500; color: var(--good); }
     .status-pill.warn { color: var(--warn); }
-    .kv-list { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow: auto; }
-    .kv-item { font-size: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-    .kv-item:last-child { border-bottom: 0; padding-bottom: 0; }
-    .kv-key { color: var(--dim); margin-bottom: 2px; }
-    .kv-val { color: var(--text); word-break: break-word; line-height: 1.4; }
+    .kv-list {
+      display: flex; flex-direction: column; gap: 6px; max-height: 400px; overflow-y: auto;
+      padding-right: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+    .kv-list::-webkit-scrollbar { width: 5px; }
+    .kv-list::-webkit-scrollbar-track { background: transparent; }
+    .kv-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    .kv-list::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+    .tag-filter {
+      width: 100%; height: 30px; padding: 0 10px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 12px; outline: none; margin-bottom: 8px;
+    }
+    .tag-filter:focus { border-color: var(--border-strong); }
+    .kv-item {
+      font-size: 12px; padding: 8px 10px; border-radius: 8px;
+      background: var(--surface-2); border: 1px solid transparent;
+      transition: border-color .15s;
+    }
+    .kv-item:hover { border-color: var(--border); }
+    .kv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px; }
+    .kv-key { color: var(--muted); font-size: 11px; font-weight: 600; }
+    .kv-badge {
+      font-size: 10px; padding: 1px 6px; border-radius: 4px;
+      border: 1px solid var(--border); color: var(--dim); text-transform: uppercase;
+    }
+    .kv-val { color: var(--text); word-break: break-word; line-height: 1.45; font-size: 12px; }
+    .kv-empty { color: var(--dim); font-style: italic; }
+    .serp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .serp-fav { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; background: var(--surface-2); }
     pre {
       margin: 0; padding: 10px 12px; border-radius: 8px;
       background: var(--surface-2); border: 1px solid var(--border);
@@ -193,7 +221,13 @@ export function renderPreviewHtml(model, opts = {}) {
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark">og</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+            <circle cx="8.5" cy="10.5" r="1.5"></circle>
+            <path d="M5 17l4.5-4.5 3 3 2.5-2.5 4 4"></path>
+          </svg>
+        </span>
         <span>og-preview</span>
       </div>
       <form class="url-form" id="urlForm">
@@ -308,7 +342,10 @@ export function renderPreviewHtml(model, opts = {}) {
           <article class="card-wrap">
             <div class="card-label"><span>Google Search</span><span>SERP</span></div>
             <div class="serp">
-              <div class="url mono">\${esc(model.url)}</div>
+              <div class="serp-head">
+                \${model.favicon ? '<img src="' + esc(model.favicon) + '" alt="" class="serp-fav" onerror="this.style.display=\\'none\\'" />' : ''}
+                <div class="url mono">\${esc(model.url)}</div>
+              </div>
               <div class="title">\${esc(model.title)}</div>
               <div class="desc">\${esc(model.description || 'No meta description provided.')}</div>
             </div>
@@ -319,9 +356,27 @@ export function renderPreviewHtml(model, opts = {}) {
         ? Object.values(cards).join('')
         : (cards[activeTab] || '');
 
-      const tagItems = Object.entries(model.tags || {})
-        .map(([k, v]) => '<div class="kv-item"><div class="kv-key mono">' + esc(k) + '</div><div class="kv-val">' + esc(v) + '</div></div>')
-        .join('');
+      const tagEntries = Object.entries(model.tags || {});
+      function tagBadge(k) {
+        if (k.startsWith('og:')) return 'OG';
+        if (k.startsWith('twitter:')) return 'X';
+        return 'META';
+      }
+      function renderTags(filter = '') {
+        const q = filter.trim().toLowerCase();
+        const filtered = q
+          ? tagEntries.filter(([k, v]) => k.toLowerCase().includes(q) || String(v).toLowerCase().includes(q))
+          : tagEntries;
+        if (!filtered.length) return '<div class="kv-val kv-empty">No matching meta tags.</div>';
+        return filtered
+          .map(([k, v]) =>
+            '<div class="kv-item">' +
+              '<div class="kv-head"><span class="kv-key mono">' + esc(k) + '</span><span class="kv-badge">' + tagBadge(k) + '</span></div>' +
+              '<div class="kv-val ' + (v ? '' : 'kv-empty') + '">' + (v ? esc(v) : '(empty)') + '</div>' +
+            '</div>'
+          )
+          .join('');
+      }
 
       app.innerHTML = \`
         <div class="workspace">
@@ -352,13 +407,21 @@ export function renderPreviewHtml(model, opts = {}) {
             <div>
               <div class="card-label" style="margin-bottom:8px">
                 <span>Detected Tags</span>
-                <span class="mono">\${Object.keys(model.tags || {}).length}</span>
+                <span class="mono">\${tagEntries.length}</span>
               </div>
-              <div class="kv-list">\${tagItems || '<div class="kv-val" style="color:var(--dim)">No meta tags found.</div>'}</div>
+              <input class="tag-filter mono" id="tagFilter" type="search" placeholder="Filter tags (og:, twitter:, ...)" />
+              <div class="kv-list" id="tagList">\${renderTags()}</div>
             </div>
           </aside>
         </div>
       \`;
+
+      const tagFilter = document.getElementById('tagFilter');
+      if (tagFilter) {
+        tagFilter.addEventListener('input', (e) => {
+          document.getElementById('tagList').innerHTML = renderTags(e.target.value);
+        });
+      }
 
       const copyBtn = document.getElementById('copyFix');
       if (copyBtn) {
