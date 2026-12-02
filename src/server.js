@@ -3,7 +3,23 @@ import { readFile } from 'node:fs/promises';
 import { buildPreviewModel } from './parser.js';
 import { renderPreviewHtml } from './render.js';
 
-export async function loadTargetModel(target) {
+export function normalizeTarget(raw) {
+  const target = String(raw || '').trim();
+  if (!target) return '';
+  if (/^https?:\/\//i.test(target)) return target;
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(target)) {
+    return `http://${target}`;
+  }
+  const looksLikeFile =
+    /^(?:\.\.?[\\/]|[\\/]|[A-Za-z]:[\\/])/.test(target) || /\.html?$/i.test(target);
+  if (!looksLikeFile && /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(:\d+)?(\/.*)?$/.test(target)) {
+    return `https://${target}`;
+  }
+  return target;
+}
+
+export async function loadTargetModel(rawTarget) {
+  const target = normalizeTarget(rawTarget);
   if (/^https?:\/\//i.test(target)) {
     const res = await fetch(target, {
       signal: AbortSignal.timeout(10_000),
@@ -22,10 +38,10 @@ export function createPreviewServer(defaultTarget = '') {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
 
     if (reqUrl.pathname === '/api/meta') {
-      const target = (reqUrl.searchParams.get('url') || defaultTarget || '').trim();
+      const target = normalizeTarget(reqUrl.searchParams.get('url') || defaultTarget || '');
       if (!target) {
         res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: 'Provide a ?url=https://... query parameter.' }));
+        res.end(JSON.stringify({ error: 'Enter a domain or URL, e.g. youtube.com or http://localhost:3000.' }));
         return;
       }
       try {
@@ -42,7 +58,7 @@ export function createPreviewServer(defaultTarget = '') {
     if (reqUrl.pathname === '/') {
       let initialModel = null;
       let initialError = '';
-      const initialTarget = (reqUrl.searchParams.get('url') || defaultTarget || '').trim();
+      const initialTarget = normalizeTarget(reqUrl.searchParams.get('url') || defaultTarget || '');
       if (initialTarget) {
         try {
           initialModel = await loadTargetModel(initialTarget);
